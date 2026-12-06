@@ -86,6 +86,21 @@ npm run electron:build
 
 `dist/`、`backend/qcode.jar`、`runtime/` 和 `release/` 都是本地构建产物，不应直接提交到仓库。正式 EXE 应作为 GitHub Release 附件发布。
 
+## 打包 macOS DMG
+
+在 macOS 上安装 JDK 21、Maven 和 Node.js 后，在 `QCode-Desktop/` 运行：
+
+```bash
+npm ci
+npm run electron:build:mac
+```
+
+Apple 芯片使用 arm64 版 Node.js 和 JDK，Intel 芯片使用 x64 版。脚本会重新构建后端，并把对应架构的 Java 21 运行时一起打包。可设置 `QCODE_JAVA_HOME` 指定 JDK 21。生成的 `QCode-1.0.0-mac-arm64.dmg` 或 `QCode-1.0.0-mac-x64.dmg` 位于 `release/`。
+
+也可以在 GitHub Actions 中手动运行 **Build macOS DMG**，在该次运行的 Artifacts 中下载两个架构的安装包。工作流会在上传前校验 DMG，并启动打包后的应用检查内置后端。
+
+未配置 Apple Developer ID 和公证凭据时，包使用临时签名，适合测试。面向用户分发时，可配置 Developer ID 签名和 Apple 公证。
+
 ## 常用命令
 
 | 命令 | 用途 |
@@ -96,6 +111,7 @@ npm run electron:build
 | `npm run runtime:prepare` | 生成内置 Java 21 运行时 |
 | `npm run electron:dev` | 启动 Electron 开发模式 |
 | `npm run electron:build` | 完整生成两个 Windows EXE |
+| `npm run electron:build:mac` | 在 macOS 上生成与 Node.js 架构一致的 DMG |
 
 ## 相关文档
 

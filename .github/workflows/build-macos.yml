@@ -1,0 +1,71 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    defaults:
+      run:
+        shell: bash
+        working-directory: QCode-Desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: ${{ matrix.arch }}
+      - run: npm ci
+      - run: npm run electron:build:mac
+
+      - name: Verify DMG and launch the packaged backend
+        env:
+          PACKAGE_ARCH: ${{ matrix.arch }}
+        run: |
+          hdiutil verify release/QCode-*-mac-"$PACKAGE_ARCH".dmg
+          apps=(release/mac*/QCode.app)
+          app=${apps[0]}
+          codesign --verify --deep --strict "$app"
+
+          log="$RUNNER_TEMP/qcode.log"
+          "$app/Contents/MacOS/QCode" >"$log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..60}; do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              break
+            fi
+            if curl --fail --silent --max-time 2 http://127.0.0.1:8080/actuator/health/liveness |
+               grep -q '"status":"UP"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat "$log"
+          exit 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: QCode-Desktop/release/QCode-*-mac-${{ matrix.arch }}.dmg
+          archive: false
+          if-no-files-found: error

@@ -132,12 +132,12 @@ ipcMain.handle("qcode:open-session-file", async (_event, args) => {
 });
 
 app.whenReady().then(async () => {
-  app.setAppUserModelId("com.qcode.desktop");
+  if (process.platform === "win32") app.setAppUserModelId("com.qcode.desktop");
   const backendStarted = startBackend();
   if (backendStarted) await waitForBackend();
   createWindow();
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on("window-all-closed", () => { stopBackend(); if (process.platform !== "darwin") app.quit(); });
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("before-quit", stopBackend);

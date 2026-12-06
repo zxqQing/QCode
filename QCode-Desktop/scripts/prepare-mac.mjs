@@ -25,11 +25,19 @@ const java = join(javaHome || "", "bin", "java");
 const jlink = join(javaHome || "", "bin", "jlink");
 const jmods = join(javaHome || "", "jmods");
 const release = join(javaHome || "", "release");
-if (!javaHome || ![java, jlink, jmods, release].every(existsSync) ||
-    !/^JAVA_VERSION="21(?:[.+-]|")/m.test(readFileSync(release, "utf8")) ||
-    spawnSync("lipo", ["-verify_arch", architecture, java]).status !== 0) {
-  console.error(`Set QCODE_JAVA_HOME to a macOS JDK 21 matching Node.js (${architecture}).`);
-  process.exit(1);
+if (!javaHome) {
+  throw new Error(`Set QCODE_JAVA_HOME to a macOS JDK 21 matching Node.js (${architecture}).`);
+}
+const missing = [java, jlink, join(jmods, "java.base.jmod"), release].filter((file) => !existsSync(file));
+if (missing.length) {
+  throw new Error(`The JDK at ${javaHome} is missing: ${missing.join(", ")}`);
+}
+if (!/^JAVA_VERSION="21(?:[.+-]|")/m.test(readFileSync(release, "utf8"))) {
+  throw new Error(`Set QCODE_JAVA_HOME to JDK 21. The JDK at ${javaHome} has a different version.`);
+}
+const javaArchitectures = execFileSync("lipo", ["-archs", java], { encoding: "utf8" }).trim().split(/\s+/);
+if (!javaArchitectures.includes(architecture)) {
+  throw new Error(`Node.js needs a ${architecture} JDK. Found ${javaArchitectures.join(", ")} at ${javaHome}.`);
 }
 
 execFileSync("mvn", ["-B", "-DskipTests", "clean", "package"], {

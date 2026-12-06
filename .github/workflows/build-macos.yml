@@ -35,6 +35,8 @@ jobs:
           architecture: ${{ matrix.arch }}
       - run: npm ci
       - run: npm run electron:build:mac
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Verify DMG and launch the packaged backend
         env:

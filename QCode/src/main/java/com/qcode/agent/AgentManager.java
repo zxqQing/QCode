@@ -23,8 +23,10 @@ import io.agentscope.harness.agent.subagent.WorkspaceMode;
 import io.agentscope.harness.agent.transcript.FilesystemTranscriptStore;
 import io.agentscope.harness.agent.workspace.LocalFsMode;
 import org.springframework.stereotype.Component;
+import org.springframework.util.function.SingletonSupplier;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -208,7 +210,7 @@ public class AgentManager {
     private final AgentConfig agentConfig;
     private final ModelManager modelManager;
     private final ModelResolver modelResolver;
-    private HarnessAgent agent;
+    private final SingletonSupplier<HarnessAgent> agent;
 
     public AgentManager(AgentConfig agentConfig,
                         McpManager mcpManager,
@@ -219,25 +221,31 @@ public class AgentManager {
         this.modelManager = modelManager;
         this.agentConfig = agentConfig;
         this.modelResolver = new ModelResolver();
-        this.agent = createAgent(null, null);
+        this.agent = SingletonSupplier.of(() -> {
+            try {
+                return createAgent(null, null);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
     }
 
     public HarnessAgent getAgent() {
-        return agent;
+        return agent.obtain();
     }
     public String getModel() {
         return agentConfig.getModel();
     }
     public void enterPlanMode(RuntimeContext context) {
-        agent.enterPlanMode(context);
+        getAgent().enterPlanMode(context);
     }
 
     public void exitPlanMode(RuntimeContext context) {
-        agent.exitPlanMode(context);
+        getAgent().exitPlanMode(context);
     }
 
     public boolean isPlanModeActive(RuntimeContext context) {
-        return agent.isPlanModeActive(context);
+        return getAgent().isPlanModeActive(context);
     }
 
 

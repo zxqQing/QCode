@@ -3,6 +3,7 @@ package com.qcode.agent;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.message.UserMessage;
 import org.springframework.stereotype.Component;
+import org.springframework.util.function.SingletonSupplier;
 
 import java.util.Locale;
 
@@ -35,21 +36,17 @@ public class ApprovalAgent {
         或
         no
         """;
-    private final ReActAgent agent;
-    public ApprovalAgent(){
-        this.agent = ReActAgent
-                .builder()
-                .name("approval-agent")
-                .model("dashscope:qwen-plus")
-                .sysPrompt(SYSTEM_PROMPT)
-                .build();
-    }
+    private final SingletonSupplier<ReActAgent> agent = SingletonSupplier.of(() -> ReActAgent.builder()
+            .name("approval-agent")
+            .model("dashscope:qwen-plus")
+            .sysPrompt(SYSTEM_PROMPT)
+            .build());
     public Boolean run(String toolContext) {
         if (toolContext == null || toolContext.isBlank()) {
             return false;
         }
         try {
-            String text = agent.call(new UserMessage(toolContext))
+            String text = agent.obtain().call(new UserMessage(toolContext))
                     .block()
                     .getTextContent();
             if (text == null || text.isBlank()) {
